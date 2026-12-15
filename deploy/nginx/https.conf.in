@@ -1,0 +1,41 @@
+# 인증서가 있을 때만 켜지는 HTTPS 설정 (40-ssl-watch.sh가 ${DOMAIN}을 채워 conf.d/https.conf로 만든다)
+
+# HTTP로 온 서비스 도메인은 https로 보낸다 (발급·갱신 확인 파일은 제외)
+server {
+    listen 80;
+    server_name ${DOMAIN};
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    real_ip_header X-Forwarded-For;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# HTTPS: 443 = PC 8014. edge가 PROXY protocol로 넘기는 외부 443만 받는다(브라우저로 PC 8014에 바로 접속할 수는 없다)
+server {
+    listen 443 ssl proxy_protocol;
+    http2 on;
+    server_name ${DOMAIN};
+    # edge가 PROXY protocol로 알려 준 접속자 IP
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    real_ip_header proxy_protocol;
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    include /etc/nginx/proxy_web.conf;
+}

@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+.git
+.github
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/backups
+docs
+.playwright-mcp

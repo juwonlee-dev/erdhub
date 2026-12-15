@@ -1,0 +1,90 @@
+/** 타입 셀 자동완성 목록(대상 DB별) */
+const COMMON = [
+  'INT',
+  'BIGINT',
+  'SMALLINT',
+  'DECIMAL(10,2)',
+  'VARCHAR(255)',
+  'CHAR(1)',
+  'DATE',
+  'TIMESTAMP',
+];
+
+export const DB_TYPES: Record<string, string[]> = {
+  mysql: [
+    ...COMMON,
+    'TINYINT',
+    'MEDIUMINT',
+    'FLOAT',
+    'DOUBLE',
+    'BOOLEAN',
+    'TEXT',
+    'MEDIUMTEXT',
+    'LONGTEXT',
+    'DATETIME',
+    'TIME',
+    'YEAR',
+    'JSON',
+    'BLOB',
+    'ENUM()',
+  ],
+  postgresql: [
+    ...COMMON,
+    'SERIAL',
+    'BIGSERIAL',
+    'NUMERIC(10,2)',
+    'REAL',
+    'DOUBLE PRECISION',
+    'BOOLEAN',
+    'TEXT',
+    'TIMESTAMPTZ',
+    'TIME',
+    'INTERVAL',
+    'UUID',
+    'JSON',
+    'JSONB',
+    'BYTEA',
+    'INET',
+  ],
+  oracle: [
+    'NUMBER',
+    'NUMBER(10)',
+    'NUMBER(10,2)',
+    'VARCHAR2(255)',
+    'NVARCHAR2(255)',
+    'CHAR(1)',
+    'CLOB',
+    'NCLOB',
+    'BLOB',
+    'DATE',
+    'TIMESTAMP',
+    'TIMESTAMP WITH TIME ZONE',
+    'FLOAT',
+    'RAW(16)',
+  ],
+  mssql: [
+    ...COMMON,
+    'TINYINT',
+    'BIT',
+    'NUMERIC(10,2)',
+    'MONEY',
+    'FLOAT',
+    'NVARCHAR(255)',
+    'NVARCHAR(MAX)',
+    'VARCHAR(MAX)',
+    'NCHAR(1)',
+    'DATETIME2',
+    'DATETIMEOFFSET',
+    'TIME',
+    'UNIQUEIDENTIFIER',
+    'VARBINARY(MAX)',
+  ],
+  sqlite: ['INTEGER', 'REAL', 'TEXT', 'BLOB', 'NUMERIC', 'BOOLEAN', 'DATE', 'DATETIME'],
+};
+
+export function suggestTypes(dialect: string, input: string): string[] {
+  const list = DB_TYPES[dialect] ?? DB_TYPES.mysql!;
+  const q = input.trim().toUpperCase();
+  if (!q) return list;
+  return list.filter((t) => t.includes(q) && t !== q);
+}

@@ -1,0 +1,5 @@
+-- 가져오기 테스트 입력
+CREATE TABLE users (id BIGINT NOT NULL AUTO_INCREMENT COMMENT "사용자 ID", email VARCHAR(255) NOT NULL UNIQUE COMMENT "이메일", created_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id)) COMMENT="사용자";
+CREATE TABLE posts (id BIGINT NOT NULL, user_id BIGINT NOT NULL, title VARCHAR(200) NOT NULL, body TEXT NULL, PRIMARY KEY (id), FOREIGN KEY (user_id) REFERENCES users(id));
+CREATE TABLE post_tags (post_id BIGINT NOT NULL, tag VARCHAR(50) NOT NULL, PRIMARY KEY (post_id, tag), FOREIGN KEY (post_id) REFERENCES posts(id));
+CREATE INDEX idx_posts_user ON posts(user_id);

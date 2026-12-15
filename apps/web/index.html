@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1117" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta
+      name="description"
+      content="브라우저에서 팀과 함께 그리는 ERD. SQL을 가져와 ERD로 만들고, 완성한 설계를 다시 SQL로 내보내세요."
+    />
+    <title>ERDHub</title>
+    <script>
+      // 첫 렌더링 전에 테마를 정해 깜빡임을 막는다(src/theme.ts와 같은 규칙)
+      (function () {
+        var p = null;
+        try {
+          p = localStorage.getItem('erdhub-theme');
+        } catch (e) {}
+        var dark =
+          p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+ALTER TABLE "diagram_snapshots" ADD COLUMN "editors" uuid[] DEFAULT '{}'::uuid[] NOT NULL;
