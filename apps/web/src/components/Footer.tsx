@@ -1,5 +1,4 @@
 import { Link } from 'react-router';
-import { useAuth } from '../auth-context';
 import { LogoMark } from './Logo';
 
 /** 사업자 정보. 빌드할 때 deploy/.env의 BUSINESS_INFO로 정한다(항목 사이는 |) */
@@ -10,15 +9,14 @@ const BUSINESS = ((import.meta.env.VITE_BUSINESS_INFO as string | undefined) ?? 
 export const GITHUB_URL = 'https://github.com/juwonlee-dev';
 
 export function Footer() {
-  const { billing } = useAuth();
   return (
     <footer className="footer">
       <div className="footer-inner">
         <span className="footer-brand">
           <LogoMark size={18} />
-          ERDHub{!billing && ' · 개인 비상업용'}
+          ERDHub
         </span>
-        <nav className="footer-links" aria-label="정책">
+        <nav className="footer-links" aria-label="서비스 정보">
           <Link to="/pricing">요금제</Link>
           <Link to="/privacy" className="footer-privacy">
             개인정보처리방침
