@@ -611,6 +611,13 @@ kbd {
   font-family: var(--font);
 }
 
+/* 화면을 끄는 동안에는 노드·선을 가리킬 일이 없다. 마우스가 움직일 때마다 그 아래 수천 개 요소를
+   찾는 일(히트 테스트)과 들어감·나감 이벤트를 없앤다. 노드는 React Flow가 인라인으로 지정해 !important */
+.react-flow__pane.dragging .react-flow__node,
+.react-flow__pane.dragging .react-flow__edge {
+  pointer-events: none !important;
+}
+
 .hidden-handle {
   opacity: 0;
   pointer-events: none;

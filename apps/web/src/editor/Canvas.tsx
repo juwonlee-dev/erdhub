@@ -26,7 +26,15 @@ import {
   type NodeMouseHandler,
   type OnNodeDrag,
 } from '@xyflow/react';
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { useAuth } from '../auth-context';
 import { run } from './actions';
 import { usePeers, useSession, useSnapshot } from './context';
@@ -194,6 +202,9 @@ function focusCss(id: string, relations: RelationData[]): string {
   );
 }
 
+/** 강조를 즉시 해제할 때 쓰는 스타일(다음 강조 때는 다시 서서히) */
+const NO_FADE = '.react-flow__node,.react-flow__edge{transition:none}';
+
 /** 그리기 전이라 크기를 어림해 화면(창 크기)에 맞춘 배율·위치를 구한다 */
 function guessFitViewport(entities: Map<string, EntityData>, memos: Map<string, MemoData>) {
   const boxes = [
@@ -217,6 +228,18 @@ const isTyping = (t: EventTarget | null) =>
 
 const snap10 = (v: number) => Math.round(v / 10) * 10;
 
+/**
+ * 늘 같은 함수(호출하면 최신 fn을 부른다). React Flow는 노드 이벤트 핸들러가 바뀌면 모든 노드를
+ * 다시 그리는데, 캔버스는 드래그 중 매 프레임 다시 그려지므로 핸들러를 고정한다
+ */
+function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  useLayoutEffect(() => {
+    ref.current = fn;
+  });
+  return useCallback((...args: A) => ref.current(...args), []);
+}
+
 export function Canvas() {
   const session = useSession();
   const snap = useSnapshot();
@@ -232,10 +255,15 @@ export function Canvas() {
   const [initialViewport] = useState(() =>
     initialFit ? guessFitViewport(snap.entities, snap.memos) : undefined,
   );
-  const mouse = useRef<{ x: number; y: number } | null>(null);
+  /** 캔버스 위 마우스의 화면 좌표(문서 좌표는 쓸 때 바꾼다) */
+  const mouse = useRef<{ clientX: number; clientY: number } | null>(null);
   const readOnly = useReadOnly() !== null;
   const peers = usePeers();
-  const marks = useMemo(() => peerMarks(peers), [peers]);
+  // 다른 사람이 화면을 옮기거나 끌 때마다(초당 수십 번) 모든 노드가 다시 그려지지 않게,
+  // 표시에 쓰는 선택·편집이 바뀔 때만 새로 만든다
+  const marksKey = JSON.stringify(peers.map((p) => [p.user, p.selection, p.editing]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => peerMarks(peers), [marksKey]);
   const remoteDrag = useMemo(() => {
     const m = new Map<string, { x: number; y: number }>();
     for (const p of peers) for (const [id, pos] of Object.entries(p.drag ?? {})) m.set(id, pos);
@@ -392,20 +420,30 @@ export function Canvas() {
   // 노드를 다시 그리지 않게 상태 대신 <style> 내용만 바꾼다
   const focusStyle = useRef<HTMLStyleElement>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const showFocus = (id: string | null) => {
+  /**
+   * instant: 끌기·이동을 시작할 때는 서서히 되돌리지 않는다. 수백 개 노드·선이 한꺼번에
+   * 전환 효과를 시작하면(요소마다 transition 이벤트) 그 순간 멈칫한다
+   */
+  const showFocus = (id: string | null, instant = false) => {
     clearTimeout(focusTimer.current);
     const el = focusStyle.current;
     if (!el) return;
     if (!id) {
-      el.textContent = '';
+      // 내용을 바꾸면(빈 값으로 다시 써도) 문서 전체 스타일을 다시 계산하므로 흐리게 한 것이 있을 때만
+      if (el.textContent && el.textContent !== NO_FADE) el.textContent = instant ? NO_FADE : '';
       return;
     }
     // 마우스가 지나가기만 할 때 깜빡이지 않게 잠깐 머물렀을 때만
     focusTimer.current = setTimeout(() => (el.textContent = focusCss(id, snap.relations)), 150);
   };
 
+  const onNodeMouseEnter: NodeMouseHandler<FlowNode> = useStable(
+    (e, n) => void (n.type === 'entity' && !e.buttons && showFocus(n.id)),
+  );
+  const onNodeMouseLeave = useStable(() => showFocus(null));
+
   const onNodeDragStart: OnNodeDrag<FlowNode> = (_e, _node, dragged) => {
-    showFocus(null);
+    showFocus(null, true);
     const ids = new Set(dragged.map((n) => n.id));
     const out = new Map<string, { x: number; y: number; owner: string }>();
     dragStart.current = new Map(dragged.map((n) => [n.id, { ...n.position }]));
@@ -533,7 +571,24 @@ export function Canvas() {
   };
   const connectorY = useRef(0);
 
-  const onNodeClick: NodeMouseHandler<FlowNode> = (e, node) => {
+  const createRel = (
+    parentId: string,
+    childId: string,
+    cardinality: Cardinality,
+    identifying: boolean,
+  ) => {
+    const id = run(() =>
+      createRelation(session.doc, { parentId, childId, cardinality, identifying }),
+    );
+    ui.set({
+      tool: { kind: 'select' },
+      relationParent: null,
+      pendingRelation: null,
+      ...(id ? { selection: { ...EMPTY_SELECTION, relationIds: [id] } } : {}),
+    });
+  };
+
+  const onNodeClick: NodeMouseHandler<FlowNode> = useStable((e, node) => {
     const t = useUi.getState().tool;
     if (t.kind === 'shape') {
       // 도형 위를 눌러도 그 자리에 만든다(생명선 위 활성 구간, 프레임 안 노트 등)
@@ -606,24 +661,7 @@ export function Canvas() {
         y: e.clientY,
       },
     });
-  };
-
-  const createRel = (
-    parentId: string,
-    childId: string,
-    cardinality: Cardinality,
-    identifying: boolean,
-  ) => {
-    const id = run(() =>
-      createRelation(session.doc, { parentId, childId, cardinality, identifying }),
-    );
-    ui.set({
-      tool: { kind: 'select' },
-      relationParent: null,
-      pendingRelation: null,
-      ...(id ? { selection: { ...EMPTY_SELECTION, relationIds: [id] } } : {}),
-    });
-  };
+  });
 
   // ───────── 키보드 ─────────
   useEffect(() => {
@@ -759,12 +797,13 @@ export function Canvas() {
         case 't': {
           // 마우스가 캔버스 위에 있으면 그 자리, 아니면 화면 가운데에 바로 만든다
           const el = document.querySelector('.react-flow');
-          const at =
-            mouse.current ??
-            rf.screenToFlowPosition({
-              x: (el?.getBoundingClientRect().left ?? 0) + (el?.clientWidth ?? 0) / 2,
-              y: (el?.getBoundingClientRect().top ?? 0) + (el?.clientHeight ?? 0) / 2,
-            });
+          const m = mouse.current;
+          const at = m
+            ? rf.screenToFlowPosition({ x: m.clientX, y: m.clientY })
+            : rf.screenToFlowPosition({
+                x: (el?.getBoundingClientRect().left ?? 0) + (el?.clientWidth ?? 0) / 2,
+                y: (el?.getBoundingClientRect().top ?? 0) + (el?.clientHeight ?? 0) / 2,
+              });
           return addEntityAt(session, at, snap.meta.viewMode);
         }
         case 'm':
@@ -794,7 +833,8 @@ export function Canvas() {
       const clip = parseClipboard(e.clipboardData?.getData('text/plain') ?? '');
       if (!clip) return;
       e.preventDefault();
-      paste(session, clip, mouse.current);
+      const m = mouse.current;
+      paste(session, clip, m && rf.screenToFlowPosition({ x: m.clientX, y: m.clientY }));
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -821,13 +861,16 @@ export function Canvas() {
       <PeerContext value={marks}>
         <div
           className={`canvas tool-${hand ? 'hand' : tool.kind}`}
+          // 문서 좌표 변환은 화면 배치를 강제로 다시 계산하게 하므로(드래그 중 끊김) 필요할 때만
           onMouseMove={(e) => {
-            const p = flowPoint(e);
-            mouse.current = p;
-            if (relationParent || connectorFrom) setPreview(p);
-            throttled('cursor', () =>
-              session.setPresence('cursor', { x: Math.round(p.x), y: Math.round(p.y) }),
-            );
+            mouse.current = { clientX: e.clientX, clientY: e.clientY };
+            if (relationParent || connectorFrom) setPreview(flowPoint(e));
+            // 커서를 받을 사람이 없으면(로컬·오프라인) 좌표 변환도 하지 않는다
+            if (!snap.net.connected) return;
+            throttled('cursor', () => {
+              const p = flowPoint(e);
+              session.setPresence('cursor', { x: Math.round(p.x), y: Math.round(p.y) });
+            });
           }}
           onMouseLeave={() => {
             mouse.current = null;
@@ -843,11 +886,13 @@ export function Canvas() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onNodeDragStart={onNodeDragStart}
-            onNodeMouseEnter={(e, n) => n.type === 'entity' && !e.buttons && showFocus(n.id)}
-            onNodeMouseLeave={() => showFocus(null)}
+            onNodeMouseEnter={onNodeMouseEnter}
+            onNodeMouseLeave={onNodeMouseLeave}
             onNodeDrag={onNodeDrag}
             onNodeDragStop={onNodeDragStop}
             // 보는 화면은 움직이는 동안에도 보낸다(따라가기 하는 사람이 실시간으로 따라온다)
+            // 화면을 끌어 옮기기 시작하면 가리키던 엔티티 강조를 바로 푼다
+            onMoveStart={(e) => e && !('deltaY' in e) && showFocus(null, true)}
             onMove={(_e, vp) => throttled('view', () => publishView(vp))}
             onMoveEnd={(_e, vp) => publishView(vp)}
             onPaneClick={onPaneClick}

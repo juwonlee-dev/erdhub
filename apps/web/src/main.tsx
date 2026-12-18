@@ -1,7 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
-import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+// 글자 범위별 조각(dynamic-subset)은 처음 보는 글자마다 조각을 받고, 받을 때마다 문서 전체를
+// 다시 배치해 큰 ERD에서 이동·드래그가 끊긴다. 한 파일로 한 번만 받는다
+import 'pretendard/dist/web/variable/pretendardvariable.css';
 import { AuthProvider, RequireAuth } from './auth';
 import { Layout } from './components/Layout';
 import { MaintenanceGate } from './components/MaintenanceGate';

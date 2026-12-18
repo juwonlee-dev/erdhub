@@ -61,7 +61,9 @@ test('엔티티 생성 → 컬럼 입력 → 관계 → 실행 취소', async ({
   await k.press('Control+Shift+z');
   await expect(page.locator('.rel')).toHaveCount(1);
 
-  // 새로고침해도 브라우저 저장소에 남아 있다
+  // 새로고침해도 브라우저 저장소에 남아 있다.
+  // IndexedDB 기록은 비동기라 바로 새로고침하면 커밋 전에 취소될 수 있어 잠깐 기다린다
+  await page.waitForTimeout(300);
   await page.reload();
   await expect(page.getByTestId('entity-orders')).toContainText('member_id');
   await expect(page.locator('.rel')).toHaveCount(1);
