@@ -420,7 +420,11 @@ export function Canvas() {
   // 노드를 다시 그리지 않게 상태 대신 <style> 내용만 바꾼다
   const focusStyle = useRef<HTMLStyleElement>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** 지금 강조한 엔티티 */
+  const focused = useRef<string | null>(null);
   /**
+   * 켜고 끄기를 모두 잠깐 미룬다. 겹친 선·노드 위를 지나거나 확대·축소로 화면이 움직이면
+   * 마우스가 엔티티에서 잠깐 벗어났다 돌아오는데, 그때마다 껐다 켜면 깜빡인다.
    * instant: 끌기·이동을 시작할 때는 서서히 되돌리지 않는다. 수백 개 노드·선이 한꺼번에
    * 전환 효과를 시작하면(요소마다 transition 이벤트) 그 순간 멈칫한다
    */
@@ -429,12 +433,23 @@ export function Canvas() {
     const el = focusStyle.current;
     if (!el) return;
     if (!id) {
-      // 내용을 바꾸면(빈 값으로 다시 써도) 문서 전체 스타일을 다시 계산하므로 흐리게 한 것이 있을 때만
-      if (el.textContent && el.textContent !== NO_FADE) el.textContent = instant ? NO_FADE : '';
+      if (!focused.current) return;
+      const clear = () => {
+        focused.current = null;
+        // 내용을 바꾸면(빈 값으로 다시 써도) 문서 전체 스타일을 다시 계산하므로 흐리게 한 것이 있을 때만
+        if (el.textContent && el.textContent !== NO_FADE) el.textContent = instant ? NO_FADE : '';
+      };
+      if (instant) clear();
+      else focusTimer.current = setTimeout(clear, 300);
       return;
     }
+    // 이미 강조한 엔티티로 돌아왔으면 그대로 둔다(끄려던 것도 취소)
+    if (id === focused.current) return;
     // 마우스가 지나가기만 할 때 깜빡이지 않게 0.5초 넘게 머물렀을 때만
-    focusTimer.current = setTimeout(() => (el.textContent = focusCss(id, snap.relations)), 500);
+    focusTimer.current = setTimeout(() => {
+      focused.current = id;
+      el.textContent = focusCss(id, snap.relations);
+    }, 500);
   };
 
   const onNodeMouseEnter: NodeMouseHandler<FlowNode> = useStable(

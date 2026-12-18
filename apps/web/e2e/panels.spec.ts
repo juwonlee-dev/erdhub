@@ -378,6 +378,27 @@ test('명령 팔레트·테이블 찾기·관련 테이블 강조·T로 바로 �
   await page.getByTestId('entity-item').locator('.entity-head').hover();
   await expect.poll(() => opacity('member')).toBeLessThan(0.5);
   await expect.poll(() => opacity('orders')).toBe(1);
+  // 잠깐 벗어났다 돌아오면(겹친 선 위를 지나거나 확대·축소할 때) 강조가 깜빡이지 않는다
+  await nodeOf('member').evaluate((el) => {
+    const w = window as unknown as { maxOpacity: number; sampling: boolean };
+    w.maxOpacity = 0;
+    w.sampling = true;
+    const tick = () => {
+      w.maxOpacity = Math.max(w.maxOpacity, Number(getComputedStyle(el).opacity));
+      if (w.sampling) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await page.mouse.move(5, 400);
+  await page.waitForTimeout(150);
+  await page.getByTestId('entity-item').locator('.entity-head').hover();
+  await page.waitForTimeout(800);
+  const flicker = await page.evaluate(() => {
+    const w = window as unknown as { maxOpacity: number; sampling: boolean };
+    w.sampling = false;
+    return w.maxOpacity;
+  });
+  expect(flicker).toBeLessThan(0.5);
   await page.mouse.move(5, 400);
   await expect.poll(() => opacity('member')).toBe(1);
 
