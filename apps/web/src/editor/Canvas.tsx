@@ -433,8 +433,8 @@ export function Canvas() {
       if (el.textContent && el.textContent !== NO_FADE) el.textContent = instant ? NO_FADE : '';
       return;
     }
-    // 마우스가 지나가기만 할 때 깜빡이지 않게 잠깐 머물렀을 때만
-    focusTimer.current = setTimeout(() => (el.textContent = focusCss(id, snap.relations)), 150);
+    // 마우스가 지나가기만 할 때 깜빡이지 않게 0.5초 넘게 머물렀을 때만
+    focusTimer.current = setTimeout(() => (el.textContent = focusCss(id, snap.relations)), 500);
   };
 
   const onNodeMouseEnter: NodeMouseHandler<FlowNode> = useStable(
