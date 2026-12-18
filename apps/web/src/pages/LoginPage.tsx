@@ -1,5 +1,5 @@
 import { CircleAlert } from 'lucide-react';
-import { Navigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { loginUrl } from '../api';
 import googleG from '../assets/google-g.png';
 import { useAuth } from '../auth-context';
@@ -40,6 +40,10 @@ export function LoginPage() {
           {t('login.google')}
         </a>
         <p className="foot">{t('login.foot')}</p>
+        <p className="foot">
+          로그인하면 <Link to="/terms">서비스 이용약관</Link>에 동의하고{' '}
+          <Link to="/privacy">개인정보처리방침</Link>을 확인한 것으로 봅니다.
+        </p>
       </section>
     </main>
   );

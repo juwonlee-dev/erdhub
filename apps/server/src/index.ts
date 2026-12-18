@@ -1,3 +1,4 @@
+import { lt } from 'drizzle-orm';
 import { buildApp } from './app.js';
 import { oidcProvider } from './auth/oidc.js';
 import { deleteExpiredSessions } from './auth/session.js';
@@ -5,6 +6,7 @@ import { deleteExpiredTokens } from './auth/tokens.js';
 import { providersFrom } from './billing/providers/index.js';
 import { loadConfig } from './config.js';
 import { createDb, runMigrations } from './db/index.js';
+import { auditLog } from './db/schema.js';
 import { smtpFrom } from './mail.js';
 
 const config = loadConfig();
@@ -44,6 +46,8 @@ const cleanup = setInterval(
     void Promise.all([
       deleteExpiredSessions(db),
       deleteExpiredTokens(db),
+      // 관리자 처리 기록은 1년 보관(개인정보처리방침)
+      db.delete(auditLog).where(lt(auditLog.createdAt, new Date(Date.now() - 365 * 86_400_000))),
       app.billing.purge(),
     ]).catch((err) => app.log.error(err)),
   60 * 60 * 1000,
