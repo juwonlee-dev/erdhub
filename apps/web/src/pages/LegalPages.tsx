@@ -7,12 +7,7 @@ import { Page } from '../components/Layout';
 // 수집 항목·쿠키·보유 기간을 바꾸면 이 문서도 함께 고친다
 const OPERATOR = 'ERDHub 운영자';
 const SITE = 'https://erd-hub.kro.kr';
-const EFFECTIVE = '2026-12-25';
-/** 바로 전 문서. 시행일 전에는 이 문서가 적용된다 */
-const PREVIOUS = {
-  date: '2026-12-13',
-  url: 'https://github.com/juwonlee-dev/erdhub/blob/01708de/apps/web/src/pages/LegalPages.tsx',
-};
+const EFFECTIVE = '2026-12-18';
 /** 유료 조항이 들어간 문서의 시행일. 결제를 열기 전에 정한다(이용자에게 불리한 변경은 30일 전에 알린다) */
 const EFFECTIVE_PAID = '';
 /** 구독 안내 메일을 보내는 업체. SMTP를 정하면 이름을 적는다 */
@@ -61,14 +56,8 @@ function Legal({
       <article className="legal">
         <h1>{title}</h1>
         <p className="hint">
-          시행일 {paid ? EFFECTIVE_PAID || <Todo>유료 조항 시행일</Todo> : EFFECTIVE} ·{' '}
-          <Ext href={PREVIOUS.url}>이전 문서({PREVIOUS.date} 시행)</Ext> · {other}
+          시행일 {paid ? EFFECTIVE_PAID || <Todo>유료 조항 시행일</Todo> : EFFECTIVE} · {other}
         </p>
-        {!paid && new Date() < new Date(`${EFFECTIVE}T00:00:00+09:00`) && (
-          <p className="alert alert-warning">
-            개정 안내: 이 문서는 {EFFECTIVE}부터 시행합니다. 그전까지는 이전 문서가 적용됩니다.
-          </p>
-        )}
         {draft && (
           <p className="alert alert-warning">
             관리자에게만 보이는 초안입니다. 결제를 열기 전에 전문가 확인을 받으세요.
@@ -434,15 +423,8 @@ export function PrivacyPage() {
       <h2>16. 방침의 변경</h2>
       <p>
         내용이 바뀌면 시행 7일 전부터, 이용자 권리에 중요한 변경은 30일 전부터 이 페이지에 바뀌는
-        내용과 시행일을 알립니다. 이전 방침은 이 문서 위쪽의 “이전 문서”에서 볼 수 있습니다.
+        내용과 시행일을 알립니다.
       </p>
-      <ul>
-        <li>2026-12-13: 제정</li>
-        <li>
-          {EFFECTIVE}: 처리 근거, 회원 관리 기록과 보유 기간, 국외 이전, 쿠키 거부 방법, 유출 통지,
-          자동화된 결정 등 항목을 보완
-        </li>
-      </ul>
     </Legal>
   );
 }
